@@ -8,6 +8,43 @@
 ![Plotly](https://img.shields.io/badge/Plotly-3F4F75?style=flat-square&logo=plotly&logoColor=white)
 ![Jupyter](https://img.shields.io/badge/Jupyter-F37626?style=flat-square&logo=jupyter&logoColor=white)
 
+## Interactive portfolio demo
+
+The static browser dashboard adds launch-site, orbit and payload filters, historical visualizations, launch records and a real decision-tree predictor. Model inference runs entirely in the browser; no API keys, accounts or paid server are required.
+
+**[Open the portfolio demo](https://aristostheo.github.io/spacex-landing-prediction/)** (requires successful GitHub Pages deployment).
+
+### Reproduce the dashboard
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/build_demo.py
+cp demo/index.html site/index.html
+python -m http.server 8765 --directory site
+```
+
+Open `http://localhost:8765`. The build downloads the historical IBM Skills Network dataset, fits the model and exports its tree and evaluation metrics to JSON.
+
+### Revised model evaluation
+
+The portfolio model is a separate experiment from the archived notebook. It uses five inputs (payload mass, booster flight number, block, orbit and launch site), a stratified 72/18 train/test split, and five-fold stratified cross-validation. Imputation and categorical encoding are fit inside the training pipeline. It excludes booster serial and other fields used in the original experiment.
+
+| Metric | Verified build result |
+|---|---:|
+| Mean cross-validation accuracy | 80.57% |
+| Held-out test accuracy | 72.22% (13/18) |
+| Majority-class test baseline | 66.67% (12/18) |
+| True negatives / false positives | 3 / 3 |
+| False negatives / true positives | 2 / 10 |
+
+These results are based on a small historical dataset and a random stratified holdout, not a prospective or chronological validation. Leaf class frequencies are not calibrated probabilities. The original 94.44% result is retained below for historical context; the original notebook standardized features before splitting the dataset, and its results are not directly comparable.
+
+GitHub Actions verifies the exported tree against scikit-learn and runs a Chromium smoke test before publishing. The original IBM coursework notebooks and Dash application remain available; the original Dash script expects a separate CSV that is not included.
+
+---
+
 ##  Overview
 
 SpaceX's ability to recover and reuse the first stage of its Falcon 9 rocket is a major part of its launch strategy.
