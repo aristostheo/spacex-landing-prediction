@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,6 +33,7 @@ jobs:
           npm install --no-fund --no-audit playwright@1.51.1
           npx playwright install --with-deps chromium
           python -m http.server 8765 --directory site >/tmp/spacex-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://localhost:8765/ >/dev/null && break; sleep 1; done
           node <<'JS'
           const { chromium } = require("playwright");
           (async()=>{
