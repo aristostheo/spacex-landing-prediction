@@ -1,10 +1,15 @@
-name: SpaceX portfolio build
+name: SpaceX portfolio Pages
 on:
   push:
     branches: [portfolio-readiness, main]
   workflow_dispatch:
 permissions:
   contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: spacex-pages
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,11 +18,54 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: pip install -r requirements.txt
       - run: python scripts/build_demo.py
       - run: cp demo/index.html site/index.html
       - run: touch site/.nojekyll
-      - uses: actions/upload-artifact@v4
+      - name: Browser smoke test
+        run: |
+          mkdir -p /tmp/spacex-test
+          cp -a site /tmp/spacex-test/
+          cd /tmp/spacex-test
+          npm install --no-fund --no-audit playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python -m http.server 8765 --directory site >/tmp/spacex-http.log 2>&1 &
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async()=>{
+            const browser=await chromium.launch();
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844}});
+              const errors=[];
+              page.on("pageerror",e=>errors.push(e.message));
+              await page.goto("http://localhost:8765");
+              await page.locator("#app").waitFor({state:"visible"});
+              if(await page.locator("#count").textContent()!=="90")throw Error("Wrong data count");
+              await page.locator("#predict").click();
+              if(!(await page.locator("#result").textContent()).includes("Predicted:"))throw Error("Prediction failed");
+              await page.locator("#example").click();
+              await page.locator("#predict").click();
+              await page.locator("#site").selectOption({index:1});
+              if(await page.locator("#records tr").count()>=90)throw Error("Filtering failed");
+              await page.locator("#reset").click();
+              if(await page.locator("#records tr").count()!==90)throw Error("Reset failed");
+              if(errors.length)throw Error(errors.join("\n"));
+              console.log("Mobile browser dashboard, prediction, filtering and reset passed.");
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-pages-artifact@v3
         with:
-          name: spacex-static-demo
           path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
