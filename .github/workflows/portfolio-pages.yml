@@ -1,0 +1,23 @@
+name: SpaceX portfolio build
+on:
+  push:
+    branches: [portfolio-readiness, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python scripts/build_demo.py
+      - run: cp demo/index.html site/index.html
+      - run: touch site/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spacex-static-demo
+          path: site
